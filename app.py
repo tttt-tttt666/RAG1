@@ -3176,7 +3176,7 @@ st.html(
       <p class="rag-eyebrow">Evidence-guided bilingual RAG</p>
       <h1>脚踝康复资料助手</h1>
       <p class="rag-hero-copy">
-        选择中文或英文通用示例，从医院、政府卫生机构与专业医学组织资料中检索依据，
+        选择预设的中文或英文示例，从医院、政府卫生机构与专业医学组织资料中检索依据，
         获得结构清晰、可追溯来源的中文健康教育回答。
       </p>
       <div class="rag-chips">
@@ -3205,11 +3205,11 @@ except Exception as error:
     st.error(f"索引加载失败：{error}")
     st.stop()
 
-DEMO_QUESTIONS = ('脚踝扭伤后的早期处理通常有哪些原则？', 'What are the general principles of early care after an ankle sprain?', '脚踝扭伤后哪些情况通常需要就医或影像检查？', 'What signs after an ankle sprain generally require medical assessment or imaging?', '脚踝扭伤后的康复训练应该按照什么顺序进行？', 'In what order should rehabilitation exercises be performed after an ankle sprain?', '恢复跑步或篮球运动通常需要达到哪些标准？', 'What criteria are generally used for return to running or basketball?', '轻度、中度和重度脚踝扭伤通常有什么区别？', 'What are the usual differences between mild, moderate, and severe ankle sprains?', '脚踝扭伤后通常何时开始逐渐负重和正常走路？', 'When does gradual weight bearing and normal walking usually begin after an ankle sprain?', '脚踝扭伤后的疼痛和肿胀通常需要多久恢复？', 'How long do pain and swelling usually take to recover after an ankle sprain?', '恢复运动后，如何降低脚踝再次扭伤的风险？', 'How can the risk of another ankle sprain be reduced after returning to sport?', '恢复篮球运动时，脚踝护具和运动贴扎有哪些作用？', 'What roles do ankle braces and taping play when returning to basketball?', '脚踝扭伤后应该怎样冷敷和抬高来减轻肿胀？', 'How are ice and elevation generally used to reduce swelling after an ankle sprain?')
+DEMO_QUESTIONS = ('我昨天扭伤了脚踝，现在肿胀、疼痛，但还能走路。我现在应该如何处理？', 'I sprained my ankle yesterday. It is swollen and painful, but I can still walk. What should I do now?', '脚踝扭伤后出现哪些症状时，我应该去医院或接受X光检查？', 'What symptoms after an ankle sprain mean that I should go to hospital or have an X-ray?', '脚踝扭伤后的康复训练应该按照什么顺序进行？', 'In what order should rehabilitation exercises be performed after an ankle sprain?', '恢复跑步或打篮球之前，我需要达到哪些标准？', 'What criteria should I meet before returning to running or basketball?', '轻度、中度和重度脚踝扭伤通常有什么区别？', 'What are the usual differences between mild, moderate, and severe ankle sprains?', '脚踝扭伤后什么时候可以开始负重和正常走路？', 'When can I start bearing weight and walking normally after an ankle sprain?', '脚踝扭伤后的疼痛和肿胀通常需要多久恢复？', 'How long do pain and swelling usually take to recover after an ankle sprain?', '恢复运动后，如何降低脚踝再次扭伤的风险？', 'How can I reduce the risk of another ankle sprain after returning to sport?', '恢复篮球运动时，是否应该使用脚踝护具或运动贴扎？', 'Should I use an ankle brace or taping when returning to basketball?', '脚踝扭伤后应该怎样冷敷和抬高来减轻肿胀？', 'How should I use ice and elevation to reduce swelling after an ankle sprain?')
 
 with st.form("question_form", border=False):
     st.subheader("体验双语资料检索", anchor=False)
-    st.caption("选择一个通用问题，比较中英文检索结果，并打开来源核对原文。")
+    st.caption("以下均为预设通用问题或虚构场景，不代表使用者的实际情况。可比较中英文检索结果，并打开来源核对原文。")
     question = st.selectbox("选择示例问题 / Choose a sample question", DEMO_QUESTIONS)
     search_mode = st.segmented_control(
         "检索模式",
@@ -3261,6 +3261,8 @@ active_question = st.session_state.get("active_question", "")
 if active_question not in DEMO_QUESTIONS:
     active_question = ""
 if active_question:
+    # Preset questions inherit the ankle-sprain context of this demo.
+    scope_question = "脚踝扭伤资料：" + active_question
     active_search_mode = st.session_state.get(
         "active_search_mode",
         "Bi-Encoder 快速检索",
@@ -3286,16 +3288,15 @@ if active_question:
     elif api_is_configured():
         try:
             with st.spinner("正在判断该问题是否适合由脚踝资料助手回答……"):
-                scope_assessment = cached_question_scope_assessment(active_question)
+                scope_assessment = cached_question_scope_assessment(scope_question)
         except Exception as error:
-            scope_assessment = local_question_scope_assessment(active_question)
+            scope_assessment = local_question_scope_assessment(scope_question)
             st.warning(
                 "API 问题准入判断暂时不可用，已启用本地保守规则。"
                 f"错误信息：{error}"
             )
     else:
-        scope_assessment = local_question_scope_assessment(active_question)
-        st.warning("DeepSeek API 未配置，问题准入判断暂时使用本地保守规则。")
+        scope_assessment = local_question_scope_assessment(scope_question)
 
     if not scope_assessment["should_answer"]:
         st.warning(
@@ -3437,10 +3438,13 @@ if active_question:
         "以下内容是从原始英文患者资料和研究文献中检索出的段落，"
         "不是自动诊断或个性化治疗方案。"
     )
-    st.caption(
-        "中文译文由 DeepSeek 按需生成，会将当前英文段落发送至 DeepSeek API。"
-        "机器翻译仅供阅读，请以 English 原文为准；译文不会写入索引或 Embedding。"
-    )
+    if api_is_configured():
+        st.caption(
+            "中文译文由 DeepSeek 按需生成，会将当前英文段落发送至 DeepSeek API。"
+            "机器翻译仅供阅读，请以 English 原文为准。"
+        )
+    else:
+        st.caption("公开演示展示英文原始资料；上方提供中文健康教育回答，可与原文对照阅读。")
 
     default_language = "中文" if contains_chinese(active_question) and api_is_configured() else "English"
     score_label = "精排分" if active_reranker is not None else "匹配度"
@@ -3457,7 +3461,7 @@ if active_question:
         ):
             language = st.radio(
                 "资料语言",
-                ("English", "中文"),
+                (("English", "中文") if api_is_configured() else ("English",)),
                 index=1 if default_language == "中文" else 0,
                 horizontal=True,
                 key=f"language_{chunk['chunk_id']}",
